@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu type="complex" access="standard">
+  <version type="unsignedInt" length="4">1</version>
+  <product_code type="string" length="32">WUP-N-M3TL</product_code>
+  <content_platform type="string" length="32">WUP</content_platform>
+  <company_code type="string" length="8">0001</company_code>
+  <mastering_date type="string" length="32"></mastering_date>
+  <logo_type type="unsignedInt" length="4">0</logo_type>
+  <app_launch_type type="hexBinary" length="4">00000000</app_launch_type>
+  <invisible_flag type="hexBinary" length="4">00000000</invisible_flag>
+  <no_manage_flag type="hexBinary" length="4">00000000</no_manage_flag>
+  <no_event_log type="hexBinary" length="4">00000000</no_event_log>
+  <no_icon_database type="hexBinary" length="4">00000000</no_icon_database>
+  <pc_cero type="hexBinary" length="4">00000000</pc_cero>
+  <pc_esrb type="hexBinary" length="4">00000000</pc_esrb>
+  <pc_bbfc type="hexBinary" length="4">00000000</pc_bbfc>
+  <pc_usk type="hexBinary" length="4">00000000</pc_usk>
+  <pc_pegi_gen type="hexBinary" length="4">00000000</pc_pegi_gen>
+  <pc_pegi_fin type="hexBinary" length="4">00000000</pc_pegi_fin>
+  <pc_pegi_prt type="hexBinary" length="4">00000000</pc_pegi_prt>
+  <pc_pegi_bbfc type="hexBinary" length="4">00000000</pc_pegi_bbfc>
+  <pc_pegi_bbcg type="hexBinary" length="4">00000000</pc_pegi_bbcg>
+  <pc_pegi_bbcf type="hexBinary" length="4">00000000</pc_pegi_bbcf>
+  <longname_ja type="string" length="512">m3talun1t3d</longname_ja>
+  <shortname_ja type="string" length="256">m3talun1t3d</shortname_ja>
+  <longname_en type="string" length="512">m3talun1t3d</longname_en>
+  <shortname_en type="string" length="256">m3talun1t3d</shortname_en>
+  <longname_fr type="string" length="512">m3talun1t3d</longname_fr>
+  <shortname_fr type="string" length="256">m3talun1t3d</shortname_fr>
+  <longname_de type="string" length="512">m3talun1t3d</longname_de>
+  <shortname_de type="string" length="256">m3talun1t3d</shortname_de>
+</menu>

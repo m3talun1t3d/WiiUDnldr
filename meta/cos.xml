@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<cos version="2">
+  <argstr>wiiu_smb_installer.rpx</argstr>
+  <capabilities>
+    <capability name="fsa" read="true" write="true" />
+    <capability name="mcp" access="true" />
+    <capability name="socket" access="true" />
+  </capabilities>
+  <memory>
+    <size>0x20000000</size>
+  </memory>
+</cos>

@@ -1,0 +1,13 @@
+# Build outputs
+build/
+*.elf
+*.o
+*.d
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.bak
+.vscode/
+.idea/
