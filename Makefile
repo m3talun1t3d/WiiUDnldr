@@ -10,7 +10,7 @@ ifeq ($(strip $(DEVKITPPC)),)
 $(error "Please set DEVKITPPC in your environment. export DEVKITPPC=<path to>devkitPPC")
 endif
 
-TARGET      := m3talun1t3d
+TARGET      := WiiUDnldr
 BUILD_DIR   := build
 SRC_DIR     := src
 IMGUI_DIR   := third_party/imgui
@@ -98,7 +98,7 @@ $(OUTPUT_RPX): $(OUTPUT_ELF)
 
 $(OUTPUT_WUHB): $(OUTPUT_RPX)
 	@echo "  WUHB  $@"
-	@EXTRA_ARGS="--name=m3talun1t3d --short-name=m3talun1t3d --author=m3talun1t3d"; \
+	@EXTRA_ARGS="--name=WiiUDnldr --short-name=WiiUDnldr --author=m3talun1t3d"; \
 	if [ -f "meta/icon.png" ]; then EXTRA_ARGS="$$EXTRA_ARGS --icon=meta/icon.png"; fi; \
 	if [ -f "meta/tv_image.png" ]; then EXTRA_ARGS="$$EXTRA_ARGS --tv-image=meta/tv_image.png"; fi; \
 	if [ -f "meta/drc_image.png" ]; then EXTRA_ARGS="$$EXTRA_ARGS --drc-image=meta/drc_image.png"; fi; \

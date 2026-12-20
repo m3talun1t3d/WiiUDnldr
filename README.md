@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="logo_trans.png" alt="m3talun1t3d Logo" width="360" />
+  <img src="logo_trans.png" alt="WiiUDnldr Logo" width="220" />
 </p>
 
-<h1 align="center">m3talun1t3d</h1>
+<h1 align="center">WiiUDnldr</h1>
 <h3 align="center">Native Wii U Downloader & Title Manager</h3>
 
 <p align="center">
@@ -66,13 +66,13 @@
 ## Installation
 
 ### For Aroma CFW:
-1. Download **`m3talun1t3d.wuhb`** from the [Releases](releases/) folder.
-2. Copy `m3talun1t3d.wuhb` to your SD card at:
+1. Download **`WiiUDnldr.wuhb`** from the [Releases](releases/) folder.
+2. Copy `WiiUDnldr.wuhb` to your SD card at:
    ```
-   sd:/wiiu/apps/m3talun1t3d/m3talun1t3d.wuhb
+   sd:/wiiu/apps/WiiUDnldr/WiiUDnldr.wuhb
    ```
 3. Insert the SD card into your Wii U and boot into **Aroma**.
-4. Launch **m3talun1t3d** from your Wii U Menu or Homebrew Launcher.
+4. Launch **WiiUDnldr** from your Wii U Menu or Homebrew Launcher.
 
 ---
 
@@ -92,14 +92,14 @@ make
 ```
 
 ### Build Artifacts
-- `m3talun1t3d.wuhb`: Ready-to-use Aroma homebrew bundle with custom icon and splash screens.
-- `m3talun1t3d.rpx`: Executable for WUP channel packaging.
+- `WiiUDnldr.wuhb`: Ready-to-use Aroma homebrew bundle with custom icon and splash screens.
+- `WiiUDnldr.rpx`: Executable for WUP channel packaging.
 
 ---
 
 ## Credits & Acknowledgements
 
-- **m3talun1t3d** - Application development, design, and branding.
+- **m3talun1t3d** - Main coder.
 - **Xpl0itU** - Creator of the original desktop WiiUDownloader.
 - **V10lator** - NUSspli database and keygen inspiration.
 - **devkitPro & WUT Team** - Wii U homebrew toolchain and portlibs.

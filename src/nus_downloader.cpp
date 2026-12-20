@@ -105,7 +105,7 @@ static bool downloadSingleFile(CURL* curl,
     curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, curlXferInfoCallback);
     curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &ctx);
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, "m3talun1t3d");
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "WiiUDnldr");
 
     // Network throughput optimizations
     curl_easy_setopt(curl, CURLOPT_BUFFERSIZE, 512 * 1024L); // 512 KB curl chunk buffer

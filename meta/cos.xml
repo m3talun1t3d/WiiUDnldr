@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <cos version="2">
-  <argstr>wiiu_smb_installer.rpx</argstr>
+  <argstr>WiiUDnldr.rpx</argstr>
   <capabilities>
     <capability name="fsa" read="true" write="true" />
     <capability name="mcp" access="true" />

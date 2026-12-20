@@ -2,6 +2,7 @@
 #include <whb/proc.h>
 #include <coreinit/thread.h>
 #include <coreinit/time.h>
+#include <coreinit/energysaver.h>
 #include <curl/curl.h>
 
 extern "C" {
@@ -67,6 +68,7 @@ alignas(8) static uint8_t g_workerStack[0x40000]; // 256 KB
 static bool g_workerThreadActive = false;
 
 static int32_t workerThreadEntry([[maybe_unused]] int32_t argc, [[maybe_unused]] void* argv) {
+
     while (true) {
         QueuedTask task;
         int idx = 0;
@@ -74,12 +76,16 @@ static int32_t workerThreadEntry([[maybe_unused]] int32_t argc, [[maybe_unused]]
 
         {
             std::lock_guard<std::mutex> lk(g_queue.mtx);
-            if (g_queue.stopRequested || g_queue.currentTaskIndex >= (int)g_queue.tasks.size()) {
-                if (!g_queue.stopRequested && !g_queue.tasks.empty() && g_queue.state != ActiveTaskState::ERROR_STATE) {
+            if (g_queue.stopRequested) {
+                break;
+            }
+            if (g_queue.currentTaskIndex >= (int)g_queue.tasks.size()) {
+                if (!g_queue.tasks.empty() && g_queue.state != ActiveTaskState::ERROR_STATE) {
                     g_queue.state = ActiveTaskState::COMPLETE;
                     g_queue.progress.statusMessage = "All queued tasks completed successfully!";
                 }
-                break;
+                g_workerThreadActive = false; // Mark inactive before exiting while holding lock
+                break; // Exit the loop because there are no more tasks
             }
 
             task = g_queue.tasks[g_queue.currentTaskIndex];
@@ -88,7 +94,9 @@ static int32_t workerThreadEntry([[maybe_unused]] int32_t argc, [[maybe_unused]]
             g_queue.currentTitleName = task.name;
             g_queue.currentTitleId = task.titleId;
             g_queue.currentTarget = task.target;
-            g_queue.state = ActiveTaskState::DOWNLOADING;
+            if (g_queue.state != ActiveTaskState::DOWNLOADING && g_queue.state != ActiveTaskState::INSTALLING) {
+                g_queue.state = ActiveTaskState::DOWNLOADING;
+            }
             g_queue.progress = NusDownloadTaskProgress();
             g_queue.currentDownloader = std::make_unique<NusDownloader>();
         }
@@ -124,6 +132,7 @@ static int32_t workerThreadEntry([[maybe_unused]] int32_t argc, [[maybe_unused]]
                     g_queue.state = ActiveTaskState::ERROR_STATE;
                     g_queue.errorMessage = err;
                 }
+                g_workerThreadActive = false; // Mark inactive on error/cancel
                 break;
             } else {
                 g_queue.currentTaskIndex++;
@@ -133,10 +142,6 @@ static int32_t workerThreadEntry([[maybe_unused]] int32_t argc, [[maybe_unused]]
 
     UpdateManager::getInstance().scanForUpdates();
 
-    {
-        std::lock_guard<std::mutex> lk(g_queue.mtx);
-        g_workerThreadActive = false;
-    }
     return 0;
 }
 
@@ -157,11 +162,20 @@ static void launchWorkerThread() {
     OSResumeThread(&g_workerOSThread);
 }
 
-static void startSingleTask(const std::string& name, uint64_t titleId, uint8_t keyType, InstallTarget target) {
+static void enqueueTask(const std::string& name, uint64_t titleId, uint8_t keyType, InstallTarget target) {
     std::lock_guard<std::mutex> lk(g_queue.mtx);
-    if (g_workerThreadActive) return;
 
-    g_queue.tasks.clear();
+    // If the queue was previously completed or errored out, or idle, reset it before adding new tasks
+    if (g_queue.state == ActiveTaskState::COMPLETE || g_queue.state == ActiveTaskState::ERROR_STATE || g_queue.state == ActiveTaskState::IDLE) {
+        if (!g_workerThreadActive) {
+            g_queue.tasks.clear();
+            g_queue.currentTaskIndex = 0;
+        }
+        g_queue.state = ActiveTaskState::DOWNLOADING;
+        g_queue.stopRequested = false;
+        g_queue.errorMessage.clear();
+    }
+
     QueuedTask t;
     t.name = name;
     t.titleId = titleId;
@@ -169,22 +183,38 @@ static void startSingleTask(const std::string& name, uint64_t titleId, uint8_t k
     t.target = target;
     g_queue.tasks.push_back(t);
 
-    g_queue.currentTaskIndex = 0;
-    g_queue.state = ActiveTaskState::DOWNLOADING;
-    g_queue.stopRequested = false;
-    g_queue.errorMessage.clear();
+    // Check if there's an update for this title in the database
+    const auto* updateInfo = TitleDatabase::getInstance().findUpdateForTitleId(titleId);
+    if (updateInfo) {
+        QueuedTask tu;
+        tu.name = updateInfo->name + " (Update)";
+        tu.titleId = updateInfo->titleId;
+        tu.keyType = updateInfo->keyType;
+        tu.target = target;
+        g_queue.tasks.push_back(tu);
+    }
 
-    launchWorkerThread();
+    if (!g_workerThreadActive) {
+        launchWorkerThread();
+    }
 }
 
 static void startUpdateAllTasks(InstallTarget target) {
     std::lock_guard<std::mutex> lk(g_queue.mtx);
-    if (g_workerThreadActive) return;
 
     const auto& updates = UpdateManager::getInstance().getAvailableUpdates();
     if (updates.empty()) return;
 
-    g_queue.tasks.clear();
+    if (g_queue.state == ActiveTaskState::COMPLETE || g_queue.state == ActiveTaskState::ERROR_STATE || g_queue.state == ActiveTaskState::IDLE) {
+        if (!g_workerThreadActive) {
+            g_queue.tasks.clear();
+            g_queue.currentTaskIndex = 0;
+        }
+        g_queue.state = ActiveTaskState::DOWNLOADING;
+        g_queue.stopRequested = false;
+        g_queue.errorMessage.clear();
+    }
+
     for (const auto& up : updates) {
         QueuedTask t;
         t.name = up.titleName;
@@ -194,12 +224,9 @@ static void startUpdateAllTasks(InstallTarget target) {
         g_queue.tasks.push_back(t);
     }
 
-    g_queue.currentTaskIndex = 0;
-    g_queue.state = ActiveTaskState::DOWNLOADING;
-    g_queue.stopRequested = false;
-    g_queue.errorMessage.clear();
-
-    launchWorkerThread();
+    if (!g_workerThreadActive) {
+        launchWorkerThread();
+    }
 }
 
 static void cancelActiveQueue() {
@@ -238,6 +265,7 @@ static const char* getRegionName(uint8_t reg) {
 
 int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
     WHBProcInit();
+    IMDisableAPD();
 
     // 1. Initialize Wii U BSD Socket library (crucial for network calls!)
     socket_lib_init();
@@ -248,6 +276,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK) < 0) {
         curl_global_cleanup();
         socket_lib_finish();
+        IMEnableAPD();
         WHBProcShutdown();
         return -1;
     }
@@ -255,7 +284,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
     int winW = 1280;
     int winH = 720;
 
-    SDL_Window* window = SDL_CreateWindow("m3talun1t3d",
+    SDL_Window* window = SDL_CreateWindow("WiiUDnldr",
                                           SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                           winW, winH,
                                           SDL_WINDOW_SHOWN | SDL_WINDOW_FULLSCREEN);
@@ -263,6 +292,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
         SDL_Quit();
         curl_global_cleanup();
         socket_lib_finish();
+        IMEnableAPD();
         WHBProcShutdown();
         return -1;
     }
@@ -273,11 +303,12 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
         SDL_Quit();
         curl_global_cleanup();
         socket_lib_finish();
+        IMEnableAPD();
         WHBProcShutdown();
         return -1;
     }
 
-    // Load metallic m3talun1t3d logo texture
+    // Load embedded WiiUDnldr logo texture
     SDL_Texture* logoTexture = SDL_CreateTexture(renderer,
                                                  SDL_PIXELFORMAT_RGBA32,
                                                  SDL_TEXTUREACCESS_STATIC,
@@ -435,17 +466,17 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
         ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
         ImGui::SetNextWindowSize(dispSize, ImGuiCond_Always);
 
-        ImGui::Begin("m3talun1t3d", nullptr,
+        ImGui::Begin("WiiUDnldr", nullptr,
                      ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize |
                      ImGuiWindowFlags_NoMove | ImGuiWindowFlags_MenuBar);
 
-        // Header Menu Bar with metallic logo
+        // Header Menu Bar with WiiUDnldr logo
         if (ImGui::BeginMenuBar()) {
             if (logoTexture) {
-                ImGui::Image((ImTextureID)logoTexture, ImVec2(55, 30));
+                ImGui::Image((ImTextureID)logoTexture, ImVec2(30, 30));
                 ImGui::SameLine();
             }
-            ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "m3talun1t3d");
+            ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "WiiUDnldr");
             ImGui::SameLine();
             ImGui::TextDisabled("|");
             ImGui::SameLine();
@@ -531,21 +562,17 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
                         ImGui::TableSetColumnIndex(2);
                         ImGui::PushID((int)i);
 
-                        bool isBusy = false;
-                        {
-                            std::lock_guard<std::mutex> lk(g_queue.mtx);
-                            isBusy = g_workerThreadActive;
-                        }
 
-                        if (isBusy) ImGui::BeginDisabled();
+
+                        
                         if (ImGui::Button("USB", ImVec2(106, 42))) {
-                            startSingleTask(item->name, item->titleId, item->keyType, InstallTarget::USB);
+                            enqueueTask(item->name, item->titleId, item->keyType, InstallTarget::USB);
                         }
                         ImGui::SameLine();
                         if (ImGui::Button("NAND", ImVec2(106, 42))) {
-                            startSingleTask(item->name, item->titleId, item->keyType, InstallTarget::NAND);
+                            enqueueTask(item->name, item->titleId, item->keyType, InstallTarget::NAND);
                         }
-                        if (isBusy) ImGui::EndDisabled();
+                        
 
                         ImGui::PopID();
                     }
@@ -562,13 +589,9 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
                 const auto& updates = updateMgr.getAvailableUpdates();
                 bool hasUpdates = !updates.empty();
 
-                bool isBusy = false;
-                {
-                    std::lock_guard<std::mutex> lk(g_queue.mtx);
-                    isBusy = g_workerThreadActive;
-                }
 
-                if (isBusy) ImGui::BeginDisabled();
+
+                
 
                 // UPDATE ALL BUTTONS
                 char updateUsbLabel[64];
@@ -602,7 +625,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
                     updateMgr.scanForUpdates();
                 }
 
-                if (isBusy) ImGui::EndDisabled();
+                
 
                 ImGui::Separator();
                 ImGui::Spacing();
@@ -639,15 +662,15 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
                             ImGui::TableSetColumnIndex(2);
                             ImGui::PushID((int)i);
 
-                            if (isBusy) ImGui::BeginDisabled();
+                            
                             if (ImGui::Button("USB", ImVec2(116, 42))) {
-                                startSingleTask(up.titleName, up.updateTitleId, up.keyType, InstallTarget::USB);
+                                enqueueTask(up.titleName, up.updateTitleId, up.keyType, InstallTarget::USB);
                             }
                             ImGui::SameLine();
                             if (ImGui::Button("NAND", ImVec2(116, 42))) {
-                                startSingleTask(up.titleName, up.updateTitleId, up.keyType, InstallTarget::NAND);
+                                enqueueTask(up.titleName, up.updateTitleId, up.keyType, InstallTarget::NAND);
                             }
-                            if (isBusy) ImGui::EndDisabled();
+                            
 
                             ImGui::PopID();
                         }
@@ -681,13 +704,9 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
                 ImGui::Separator();
                 ImGui::Spacing();
 
-                bool isBusy = false;
-                {
-                    std::lock_guard<std::mutex> lk(g_queue.mtx);
-                    isBusy = g_workerThreadActive;
-                }
 
-                if (isBusy) ImGui::BeginDisabled();
+
+                
                 if (ImGui::Button("Download and Install Title", ImVec2(340, 50))) {
                     char* end = nullptr;
                     uint64_t tid = strtoull(manualTitleIdBuf, &end, 16);
@@ -695,10 +714,10 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
                     if (tid != 0) {
                         char nameBuf[64];
                         snprintf(nameBuf, sizeof(nameBuf), "Custom Title 0x%016llX", (unsigned long long)tid);
-                        startSingleTask(nameBuf, tid, kt, defaultTarget);
+                        enqueueTask(nameBuf, tid, kt, defaultTarget);
                     }
                 }
-                if (isBusy) ImGui::EndDisabled();
+                
 
                 ImGui::EndTabItem();
             }
@@ -787,14 +806,14 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
             if (ImGui::BeginTabItem("Settings & About")) {
                 ImGui::Spacing();
 
-                // Display full metallic branding logo
+                // Display WiiUDnldr branding logo
                 if (logoTexture) {
                     ImGui::Image((ImTextureID)logoTexture, ImVec2((float)EMBEDDED_LOGO_WIDTH, (float)EMBEDDED_LOGO_HEIGHT));
                     ImGui::Spacing();
                 }
 
-                ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "m3talun1t3d");
-                ImGui::TextDisabled("Wii U Downloader & Title Manager by m3talun1t3d");
+                ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "WiiUDnldr");
+                ImGui::TextDisabled("Wii U Downloader & Title Manager | Main Coder: m3talun1t3d");
                 ImGui::Separator();
                 ImGui::Spacing();
 
@@ -890,6 +909,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
 
     curl_global_cleanup();
     socket_lib_finish();
+    IMEnableAPD();
     WHBProcShutdown();
     return 0;
 }

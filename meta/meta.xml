@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu type="complex" access="standard">
   <version type="unsignedInt" length="4">1</version>
-  <product_code type="string" length="32">WUP-N-M3TL</product_code>
+  <product_code type="string" length="32">WUP-N-WUDL</product_code>
   <content_platform type="string" length="32">WUP</content_platform>
   <company_code type="string" length="8">0001</company_code>
   <mastering_date type="string" length="32"></mastering_date>
@@ -21,12 +21,12 @@
   <pc_pegi_bbfc type="hexBinary" length="4">00000000</pc_pegi_bbfc>
   <pc_pegi_bbcg type="hexBinary" length="4">00000000</pc_pegi_bbcg>
   <pc_pegi_bbcf type="hexBinary" length="4">00000000</pc_pegi_bbcf>
-  <longname_ja type="string" length="512">m3talun1t3d</longname_ja>
-  <shortname_ja type="string" length="256">m3talun1t3d</shortname_ja>
-  <longname_en type="string" length="512">m3talun1t3d</longname_en>
-  <shortname_en type="string" length="256">m3talun1t3d</shortname_en>
-  <longname_fr type="string" length="512">m3talun1t3d</longname_fr>
-  <shortname_fr type="string" length="256">m3talun1t3d</shortname_fr>
-  <longname_de type="string" length="512">m3talun1t3d</longname_de>
-  <shortname_de type="string" length="256">m3talun1t3d</shortname_de>
+  <longname_ja type="string" length="512">WiiUDnldr</longname_ja>
+  <shortname_ja type="string" length="256">WiiUDnldr</shortname_ja>
+  <longname_en type="string" length="512">WiiUDnldr</longname_en>
+  <shortname_en type="string" length="256">WiiUDnldr</shortname_en>
+  <longname_fr type="string" length="512">WiiUDnldr</longname_fr>
+  <shortname_fr type="string" length="256">WiiUDnldr</shortname_fr>
+  <longname_de type="string" length="512">WiiUDnldr</longname_de>
+  <shortname_de type="string" length="256">WiiUDnldr</shortname_de>
 </menu>
